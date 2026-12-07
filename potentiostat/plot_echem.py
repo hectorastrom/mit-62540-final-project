@@ -4,6 +4,8 @@
 Usage:
     python plot_echem.py FOLDER               # every CSV in FOLDER -> plots/FOLDER_NAME/
     python plot_echem.py FILE.csv [chrono|eis] # -> plots/<parent folder name>/
+    A bare name also works if unique under data/ (extension optional), e.g.
+    python plot_echem.py 1207_c1_p7_post_eis_E290
     (type is auto-detected from the CSV header; -o sets the root, default plots/)
 
 chrono: current vs. time (top) and potential vs. time (bottom).
@@ -126,6 +128,21 @@ def run_folder(folder, root):
             print(f"SKIP {p.name}: {e}", file=sys.stderr)
 
 
+def resolve(arg, ap):
+    """Accept a real path, or a bare name (with or without .csv) found under data/."""
+    p = Path(arg)
+    if p.exists():
+        return p
+    data = Path(__file__).resolve().parent / "data"
+    name = p.name[:-4] if p.name.lower().endswith(".csv") else p.name
+    hits = [h for h in data.rglob("*")
+            if (h.is_dir() and h.name == name) or (h.is_file() and h.suffix == ".csv" and h.stem == name)]
+    if len(hits) == 1:
+        return hits[0]
+    ap.error(f"{arg} not found" if not hits else
+             f"{arg} is ambiguous: " + ", ".join(str(h.relative_to(data)) for h in hits))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -136,7 +153,7 @@ def main():
                     help="root output dir (default: plots/ next to this script)")
     a = ap.parse_args()
 
-    p = Path(a.path)
+    p = resolve(a.path, ap)
     if p.is_dir():
         run_folder(p, a.outroot)
     elif p.is_file():
