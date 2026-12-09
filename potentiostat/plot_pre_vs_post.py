@@ -3,10 +3,11 @@
 
 Usage (from potentiostat/):  python plot_pre_vs_post.py
 Writes to plots/growth_analysis/:
-  fig_pre_vs_post_raw.{png,pdf}   one curve per pad; colour = condition, marker = diameter
-  fig_pre_vs_post_mean.{png,pdf}  geometric mean |Z| per (condition, diameter), band = min-max
-  fig_pre_vs_post_{35,500}um.{png,pdf}  one size each: thin = each pad, thick = geometric mean
-  fig_pre_vs_post_pad7.{png,pdf}  pad 7 (500 um) only, pre vs post
+  fig_pre_vs_post_raw.png   one curve per pad; colour = condition, marker = diameter
+  fig_pre_vs_post_mean.png  geometric mean |Z| per (condition, diameter), band = min-max
+  fig_pre_vs_post_{35,500}um.png  one size each: thin = each pad, thick = geometric mean
+Writes to plots/pre_vs_post_by_pad/:
+  pad{3..8}_pre_vs_post.png  one pad each, pre vs post, |Z| + phase, shared |Z| limits
 Only 35 and 500 um pads (3-8): the 10 um pads (1-2) were not measured post-growth.
 Uses one scan per pad: pad 8 post uses the E300 scan (OCP-matched like the other post
 pads), consistent with analyze_growth.py.
@@ -37,17 +38,15 @@ SETS = (("1206_eis_unplated_chip2", C_PRE), ("1207_eis_chip1_post_growth", C_POS
 plt.rcParams.update({"font.size": 8, "axes.edgecolor": INK2, "axes.labelcolor": INK,
                      "xtick.color": INK2, "ytick.color": INK2, "axes.grid": True,
                      "grid.color": GRID, "grid.linewidth": 0.5, "axes.spines.top": False,
-                     "axes.spines.right": False, "legend.frameon": False,
-                     "pdf.fonttype": 42})
+                     "axes.spines.right": False, "legend.frameon": False})
 
 
 
-def save(fig, name):
-    out = HERE / "plots" / "growth_analysis" / name
+def save(fig, name, folder="growth_analysis"):
+    out = HERE / "plots" / folder / name
     out.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out.with_suffix(".png"), dpi=300)
-    fig.savefig(out.with_suffix(".pdf"))
-    print(out.with_suffix(".png"), out.with_suffix(".pdf"), sep="\n")
+    print(out.with_suffix(".png"))
 
 
 # runs[(color, size)] = list of (f, |Z|) arrays, one per pad
@@ -122,18 +121,22 @@ for size in (35, 500):
     fig.tight_layout()
     save(fig, f"fig_pre_vs_post_{size}um")
 
-# --- Figure E: single pad (pad 7, 500 um), pre vs post ---
-PAD = 7
-fig, ax = plt.subplots(figsize=(3.5, 2.9))
-for folder, color, cond in ((SETS[0][0], C_PRE, "Pre-growth"), (SETS[1][0], C_POST, "Post-growth")):
-    fn = next(f for f in sorted(glob.glob(str(HERE / "data" / folder / f"*_p{PAD}_*.csv")))
-              if Path(f).stem not in SKIP)
-    _, d = load(fn)
-    d = d[np.argsort(d[:, 0])]
-    ax.loglog(d[:, 0], d[:, 3], color=color, lw=1.5, marker=MARK[SIZE[PAD]], ms=3.5, mew=0,
-              label=cond)
-ax.set(xlabel="Frequency (Hz)", ylabel="|Z| (Ω)", xlim=(0.08, 1.3e4),
-       title=f"Pad {PAD} ({SIZE[PAD]} µm)")
-ax.legend(fontsize=7, loc="upper right")
-fig.tight_layout()
-save(fig, f"fig_pre_vs_post_pad{PAD}")
+# --- Figure E: one figure per pad, pre vs post, |Z| and phase ---
+# pre = chip 2, post = chip 1, so these are matched pad positions, not the same electrode
+for pad in sorted(SIZE):
+    fig, (ax, axp) = plt.subplots(2, 1, figsize=(3.5, 4.0), sharex=True,
+                                  gridspec_kw={"height_ratios": [2, 1]})
+    for folder, color, cond in ((SETS[0][0], C_PRE, "Pre-growth (chip 2)"),
+                                (SETS[1][0], C_POST, "Post-growth (chip 1)")):
+        fn = next(f for f in sorted(glob.glob(str(HERE / "data" / folder / f"*_p{pad}_*.csv")))
+                  if Path(f).stem not in SKIP)
+        _, d = load(fn)
+        d = d[np.argsort(d[:, 0])]
+        kw = dict(color=color, lw=1.5, marker=MARK[SIZE[pad]], ms=3.5, mew=0, markevery=3)
+        ax.loglog(d[:, 0], d[:, 3], label=cond, **kw)
+        axp.semilogx(d[:, 0], d[:, 4], **kw)
+    ax.set(ylabel="|Z| (Ω)", ylim=ylim, title=f"Pad {pad} ({SIZE[pad]} µm)")
+    axp.set(xlabel="Frequency (Hz)", ylabel="Phase (°)", xlim=(0.08, 1.3e4), ylim=(-90, 5))
+    ax.legend(fontsize=7, loc="upper right")
+    fig.tight_layout()
+    save(fig, f"pad{pad}_pre_vs_post", folder="pre_vs_post_by_pad")
