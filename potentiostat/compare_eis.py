@@ -46,7 +46,7 @@ def load(path):
     return init_e, np.array(rows)
 
 
-def plot(runs, out):
+def plot(runs, out, title="EIS overlay", note=None):
     fig, (ax_n, ax_m, ax_p) = plt.subplots(1, 3, figsize=(15, 4.5))
     for i, (label, _, d) in enumerate(runs):
         kw = dict(marker="o", ms=3, lw=1, color=f"C{i}", label=label)
@@ -60,8 +60,11 @@ def plot(runs, out):
     for ax in (ax_n, ax_m, ax_p):
         ax.grid(True, which="both", alpha=0.3)
     ax_m.legend(fontsize=8)
-    fig.suptitle("EIS overlay")
+    fig.suptitle(title)
     fig.tight_layout()
+    if note:
+        fig.subplots_adjust(bottom=0.2)
+        fig.text(0.5, 0.01, note, ha="center", va="bottom", fontsize=9, style="italic")
     out.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out, dpi=200)
     print(out)
@@ -107,6 +110,8 @@ def main():
     ap.add_argument("--fmin", type=float, default=100.0, help="Hz (default 100)")
     ap.add_argument("--fmax", type=float, default=300.0, help="Hz (default 300)")
     ap.add_argument("-o", "--out", help="output PNG path")
+    ap.add_argument("--title", default="EIS overlay", help="figure title")
+    ap.add_argument("--note", help="footnote under the plot")
     ap.add_argument("--no-plot", action="store_true")
     ap.add_argument("--no-table", action="store_true")
     args = ap.parse_args()
@@ -128,7 +133,7 @@ def main():
         out = Path(args.out) if args.out else (
             Path(__file__).resolve().parent / "plots"
             / f"overlay_{'_'.join(Path(p).stem for p in args.csvs)}.png")
-        plot(runs, out)
+        plot(runs, out, args.title, args.note)
 
 
 if __name__ == "__main__":
