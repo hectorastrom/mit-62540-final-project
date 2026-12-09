@@ -140,3 +140,16 @@ for pad in sorted(SIZE):
     ax.legend(fontsize=7, loc="upper right")
     fig.tight_layout()
     save(fig, f"pad{pad}_pre_vs_post", folder="pre_vs_post_by_pad")
+
+# --- Figure F: repeat scans of pad 1 (10 um), chip 2, pre-growth, 3 min apart ---
+fig, ax = plt.subplots(figsize=(3.5, 2.9))
+for stem, color, label in (("1206_c2_p1_pre_eis_E164", C_PRE, "Scan 1, 13:11 (E = 164 mV)"),
+                           ("1206_c2_p1_pre_eis_E190", "#0f4a96", "Scan 2, 13:14 (E = 190 mV)")):
+    _, d = load(HERE / "data" / SETS[0][0] / f"{stem}.csv")
+    d = d[np.argsort(d[:, 0])]
+    ax.loglog(d[:, 0], d[:, 3], color=color, lw=1.5, marker="o", ms=3, mew=0, label=label)
+ax.set(xlabel="Frequency (Hz)", ylabel="|Z| (Ω)", xlim=(0.08, 1.3e4),
+       title="Pad 1 (10 µm), pre-growth: repeat scans")
+ax.legend(fontsize=7, loc="upper right")
+fig.tight_layout()
+save(fig, "fig_pad1_pre_repeat")
